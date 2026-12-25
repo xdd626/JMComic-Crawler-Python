@@ -6,6 +6,32 @@ from PIL import Image
 from jmcomic import *
 from jmcomic.cli import JmcomicUI
 
+# --- jm_search_patch start ---
+def _jm_search_patch():
+    rule = os.environ.get('DIR_RULE', '')
+    if not rule.startswith('search:'):
+        return
+    import json
+    import sys as _sys
+    query = rule[len('search:'):].strip()
+    out_dir = os.environ.get('JM_DOWNLOAD_DIR', os.getcwd())
+    os.makedirs(out_dir, exist_ok=True)
+    result = {'query': query, 'items': [], 'error': None}
+    try:
+        option = JmOption.default()
+        client = option.new_jm_client()
+        page = client.search_site(query, page=1)
+        result['items'] = [{'id': str(aid), 'title': title} for aid, title in page.iter_id_title()]
+        result['total'] = int(getattr(page, 'total', len(result['items'])))
+    except Exception as exc:
+        result['error'] = '%s: %s' % (type(exc).__name__, str(exc)[:300])
+    with open(os.path.join(out_dir, 'search_result.json'), 'w', encoding='utf-8') as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+    print(json.dumps(result, ensure_ascii=False))
+    _sys.exit(0)
+_jm_search_patch()
+# --- jm_search_patch end ---
+
 # 下方填入你要下载的本子的id，一行一个，每行的首尾可以有空白字符
 jm_albums = '''
 
